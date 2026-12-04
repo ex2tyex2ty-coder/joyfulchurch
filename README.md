@@ -236,3 +236,12 @@ V3 후보:
 - 배차 시스템 연동
 
 현재 데이터와 발견사항은 [DATA_INVENTORY.md](docs/DATA_INVENTORY.md), 관계형 구조는 [ARCHITECTURE.md](docs/ARCHITECTURE.md)를 참고하세요.
+## 음향·공동 큐시트 DB 복구
+
+1. 빈 PostgreSQL DB를 준비합니다. Neon을 쓸 때는 Free 프로젝트의 Connect 화면에서 소유자 역할로 접속하는 TLS 연결 문자열을 확인합니다. 초기 실행에는 테이블·인덱스 생성 권한이 필요합니다.
+2. 테스트용 Streamlit 앱에 서버 전용 `AUDIO_DATABASE_URL`과 테스트용 `AUDIO_ENGINEER_PIN`을 설정합니다. Neon 구성에서는 `AUDIO_SUPABASE_URL`과 `AUDIO_SUPABASE_PUBLISHABLE_KEY`를 비워 둡니다. 비밀값은 Streamlit Secrets에 보관합니다.
+3. 테스트 앱의 음향석에서 방을 만든 뒤 별도의 브라우저 세션으로 입장합니다. 싱어의 요청, 음향석의 답장, 새로고침 후 기록을 확인합니다. 공동 큐시트도 두 화면에서 현재 순서가 일치하는지 확인합니다.
+4. 음향석에서 **예배방 종료 → 이 방의 음향 요청 마감**을 누릅니다. 큐시트는 독립적으로 진행 상태를 조회하므로 사용을 마친 큐시트 탭은 닫습니다. Neon 콘솔에서 컴퓨트가 절전으로 전환되는지 확인합니다. 이후 앱을 다시 열어 이전 방의 기록과 새 방의 요청 왕복을 확인합니다.
+5. 검증한 버전을 배포하고 운영 Secrets의 `AUDIO_DATABASE_URL`을 새 DB 주소로 갱신합니다. 운영 음향석 접근번호와 다른 Google 연동 설정을 유지합니다. 첫 리허설에서 요청·답장과 큐시트 진행을 다시 확인하고 첫 달 Neon 사용량을 점검합니다.
+
+`AudioStore.setup()`이 음향방·참가자·요청·답장·대화 테이블을 준비하고 `CueStore.setup()`이 `cue_sessions`를 준비합니다. 빈 DB에서 기능을 다시 구성할 수 있습니다. 과거 기록을 복구하려면 별도로 보관한 데이터 백업이 필요합니다.

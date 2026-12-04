@@ -38,7 +38,7 @@ def connection_help(exc, operation="DB 처리"):
     elif any(s in message for s in ("could not translate host", "name or service not known", "getaddrinfo", "nodename nor servname")):
         code, hint = "A04", "DB 서버 주소를 찾지 못했어요. 연결 주소의 호스트 부분을 확인해 주세요."
     elif any(s in message for s in ("timeout", "timed out", "network is unreachable", "connection refused")):
-        code, hint = "A05", "DB 서버에 접속하지 못했어요. Supabase 프로젝트 실행 상태와 Session pooler 사용 여부를 확인해 주세요."
+        code, hint = "A05", "DB 서버에 접속하지 못했어요. DB 프로젝트 상태와 연결 주소를 확인해 주세요."
     elif state == "42501":
         code, hint = "A06", "DB 테이블 생성 또는 접근 권한이 부족해요. 서버용 DB 계정을 확인해 주세요."
     elif "ssl" in message or "certificate" in message:
@@ -163,7 +163,7 @@ class AudioStore(ConversationStore):
                 # One bounded pool for the cached store, not per participant.
                 # Setup above validates credentials synchronously first.
                 self._pool = ConnectionPool(
-                    self.url, min_size=1, max_size=4, timeout=8,
+                    self.url, min_size=0, max_size=4, timeout=8,
                     max_idle=60, max_lifetime=600, open=True,
                     kwargs=dict(connect_timeout=8, row_factory=dict_row,
                                 sslmode="require", prepare_threshold=None),

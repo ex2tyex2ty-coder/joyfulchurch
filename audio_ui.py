@@ -11,7 +11,7 @@ from zoneinfo import ZoneInfo
 import streamlit as st
 from streamlit.components.v1 import declare_component
 
-from audio_requests import AudioStore, AudioError
+from audio_requests import AudioAccessError, AudioStore, AudioError
 import audio_realtime
 from audio_sync import accept_event, read_snapshot, transport_healthy
 from audio_profiles import GROUPS, INSTRUMENTS, CUSTOM_INSTRUMENT, selected_instrument, request_groups, request_sender
@@ -73,6 +73,11 @@ def engineer_access():
     return float(st.session_state.get("sound_engineer_until",0)) > time.time()
 
 
+def stop_cross_page_monitor():
+    st.session_state["sound_monitor_enabled"] = False
+    st.session_state.pop("sound_monitor_choice", None)
+
+
 @st.fragment(run_every=5)
 def cross_page_sound_alerts():
     """Opt-in desk-only polling outside the sound page; no participant reads."""
@@ -80,6 +85,7 @@ def cross_page_sound_alerts():
     if not room_id or not st.session_state.get("sound_monitor_enabled", False):
         return
     if not engineer_access():
+        stop_cross_page_monitor()
         st.warning("음향석 로그인이 만료되어 무음 알림 수신이 중단됐어요. 음향 요청에서 다시 로그인해 주세요.")
         return
     try:
@@ -89,8 +95,13 @@ def cross_page_sound_alerts():
         store = store_for(url)
         room, threads = store.conversations(room_id)
         if room["closed"] or room["expires_at"] <= time.time():
+            stop_cross_page_monitor()
             st.info("알림 수신 방이 종료됐어요. 음향 요청에서 새 수신 방을 선택해 주세요.")
             return
+    except AudioAccessError as exc:
+        stop_cross_page_monitor()
+        st.info(str(exc))
+        return
     except AudioError:
         st.warning("음향 알림 연결을 확인하지 못했습니다. 수신이 지연될 수 있어요. 음향 요청 화면에서 확인해 주세요.")
         return
@@ -593,8 +604,7 @@ def audio_page():
     entry_links_panel()
     if st.button("음향석 로그아웃"):
         st.session_state["sound_engineer_until"]=0
-        st.session_state["sound_monitor_enabled"]=False
-        st.session_state.pop("sound_monitor_choice", None)
+        stop_cross_page_monitor()
         st.rerun()
     try:
         rooms=store.rooms_for_desk()
@@ -624,9 +634,23 @@ def audio_page():
                         index=room_ids.index(previous_room) if previous_room in room_ids else 0,
                         key="sound_desk_room_select")
     st.session_state["sound_monitor_room"] = room_id
-    st.session_state["sound_monitor_enabled"] = st.toggle(
-        "다른 메뉴에서도 무음 알림 받기", value=st.session_state.get("sound_monitor_enabled", False),
-        key="sound_monitor_choice", help="음향석 로그인과 선택한 방이 유효한 동안 5초마다 확인합니다. 브라우저 종료·절전 중 알림은 보장하지 않습니다.")
+    selected_room = next(room for room in rooms if room["id"] == room_id)
+    if selected_room["closed"] or selected_room["expires_at"] <= time.time():
+        stop_cross_page_monitor()
+    else:
+        with st.expander("예배방 종료"):
+            st.caption("새 요청을 마감하고 진행 중인 요청을 종료합니다. 이전 대화는 계속 볼 수 있어요.")
+            if st.button("이 방의 음향 요청 마감", key="sound_close_"+room_id):
+                try:
+                    store.close_room(room_id)
+                    stop_cross_page_monitor()
+                    invalidate_sound_views()
+                    st.rerun()
+                except AudioError as exc:
+                    flash_error(exc)
+        st.session_state["sound_monitor_enabled"] = st.toggle(
+            "다른 메뉴에서도 무음 알림 받기", value=st.session_state.get("sound_monitor_enabled", False),
+            key="sound_monitor_choice", help="음향석 로그인과 선택한 방이 유효한 동안 5초마다 확인합니다. 브라우저 종료·절전 중 알림은 보장하지 않습니다.")
     with st.expander("예배방 삭제"):
         st.text(f"삭제할 방: {room_map[room_id]}")
         st.warning("이 방의 참여 정보·요청·답변·보관된 대화를 모두 삭제해요. 복구할 수 없으며, 접속 중인 참여자도 더 이상 요청할 수 없어요.")
