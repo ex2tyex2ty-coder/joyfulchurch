@@ -10,12 +10,15 @@ import sys
 import time
 import zipfile
 from datetime import date, datetime, timedelta
+from email.utils import parsedate_to_datetime
 from pathlib import Path
 from urllib.parse import urlsplit
+from urllib.request import Request, urlopen
 
 import pandas as pd
 import plotly.express as px
 import streamlit as st
+from streamlit.components.v1 import html as render_html
 
 APP_DIR = Path(__file__).resolve().parent
 if str(APP_DIR) not in sys.path:
@@ -3259,6 +3262,80 @@ def full_menu():
             st.rerun()
 
 
+@st.cache_data(ttl=60, show_spinner=False)
+def naver_clock_sample():
+    """Share a fresh NAVER HTTP Date sample across active sessions."""
+    request = Request(
+        f"https://www.naver.com/?clock_check={time.time_ns()}",
+        method="HEAD", headers={"Cache-Control": "no-cache"},
+    )
+    start = time.monotonic()
+    try:
+        with urlopen(request, timeout=3) as response:
+            end = time.monotonic()
+            if (urlsplit(response.url).hostname != "www.naver.com"
+                    or int(response.headers.get("Age", 0)) > 0 or end - start > 3):
+                return None
+            instant = parsedate_to_datetime(response.headers["Date"]).timestamp()
+            # Date is rounded to whole seconds. Use the middle of that second.
+            return instant + 0.5 + (end - start) / 2, end
+    except (OSError, ValueError, TypeError, OverflowError):
+        return None
+
+
+@st.fragment(run_every=60)
+def worship_clock():
+    sample = naver_clock_sample()
+    if sample is None:
+        st.caption("네이버 시각 동기화 대기 중 · [네이버 시계 열기](https://search.naver.com/search.naver?query=네이버시계)")
+        return
+    seconds, anchor = sample
+    epoch_ms = round((seconds + time.monotonic() - anchor) * 1000)
+    render_html("""
+<style>
+  :root { color-scheme: light dark }
+  body { margin:0; font: 15px/1.5 system-ui,sans-serif; font-variant-numeric:tabular-nums }
+  #clock { font-size:1.35rem; font-weight:650 }
+  small { margin-left:.55rem; opacity:.75 }
+</style>
+<div><span id="clock"></span><small>네이버 서버시간 기준 · 한국</small></div>
+<div id="countdown"></div>
+<script>
+const anchor = performance.now();
+const localStart = Date.now();
+const startMs = EPOCH_MS;
+const clock = document.querySelector('#clock');
+const countdown = document.querySelector('#countdown');
+const pad = n => String(n).padStart(2, '0');
+function tick() {
+  const elapsed = performance.now() - anchor;
+  if (elapsed > 180000 || Math.abs(Date.now() - localStart - elapsed) > 3000) {
+    clock.textContent = '시각 동기화 대기 중';
+    countdown.textContent = '';
+    return;
+  }
+  const kst = new Date(startMs + elapsed + 9 * 3600000);
+  const h = kst.getUTCHours(), m = kst.getUTCMinutes(), s = kst.getUTCSeconds();
+  clock.textContent = [h,m,s].map(pad).join(':');
+  const today = kst.getUTCDay(), now = h * 3600 + m * 60 + s;
+  const services = [[5, 20*3600+30*60, '금요예배'], [0, 14*3600, '주일예배']];
+  const upcoming = services.map(([day, seconds, name]) => {
+    let left = ((day - today + 7) % 7) * 86400 + seconds - now;
+    if (left <= -60) left += 7 * 86400;
+    return {left, name};
+  }).sort((a,b) => a.left - b.left)[0];
+  const left = upcoming.left;
+  const days = Math.floor(left / 86400);
+  countdown.textContent = left <= 0 ? upcoming.name + ' 시작 시각입니다'
+    : upcoming.name + '까지 ' + (days ? days+'일 ' : '') +
+      [Math.floor(left/3600)%24, Math.floor(left/60)%60, left%60].map(pad).join(':');
+}
+tick();
+setInterval(tick, 200);
+document.addEventListener('visibilitychange', tick);
+</script>""".replace("EPOCH_MS", str(epoch_ms)), height=62)
+
+
 def main() -> None:
     nav = selected_page()
     if nav not in {"음향 요청", "예배 진행", "큐시트", "주보"}:
@@ -3266,6 +3343,8 @@ def main() -> None:
     if nav != "음향 요청" and st.session_state.get("sound_monitor_enabled") and st.session_state.get("sound_monitor_room"):
         cross_page_sound_alerts()
     navigation_bar(nav, navigate, full_menu)
+    if nav in {"대시보드", "음향 요청", "큐시트", "예배 진행"}:
+        worship_clock()
     if nav == "대시보드":
         st.subheader("예배 바로가기")
         for page, description in [("큐시트", "찬양·본문·순서 보기"), ("주보", "교회 주보 보기"), ("음향 요청", "음향 담당자에게 요청")]:
