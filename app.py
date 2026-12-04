@@ -113,6 +113,14 @@ html, body, [class*="css"] { font-family:Pretendard,"Noto Sans KR","Apple SD Got
   color:var(--text) !important;
 }
 [data-testid="stHeader"] { background:rgba(247,248,250,.94) !important; backdrop-filter:blur(12px); }
+[data-testid="stMainBlockContainer"]:has(.st-key-worship_clock_bar)::before {
+  content:""; display:block; height:76px;
+}
+.st-key-worship_clock_bar {
+  position:fixed !important; top:3.5rem; left:50%; transform:translateX(-50%);
+  width:min(100% - 2rem, 960px) !important; z-index:100;
+  background:var(--bg); border-bottom:1px solid var(--line); padding:4px 0 0;
+}
 [data-testid="stToolbar"] { display:flex !important; }
 [data-testid="stToolbar"] button, [data-testid="stHeaderActionElements"] button { color:var(--text) !important; }
 #MainMenu, [data-testid="stMainMenu"], [data-testid="stAppDeployButton"], [data-testid="stToolbarActions"] { display:none !important; }
@@ -3338,13 +3346,13 @@ document.addEventListener('visibilitychange', tick);
 
 def main() -> None:
     nav = selected_page()
+    with st.container(key="worship_clock_bar"):
+        worship_clock()
     if nav not in {"음향 요청", "예배 진행", "큐시트", "주보"}:
         bootstrap()
     if nav != "음향 요청" and st.session_state.get("sound_monitor_enabled") and st.session_state.get("sound_monitor_room"):
         cross_page_sound_alerts()
     navigation_bar(nav, navigate, full_menu)
-    if nav in {"대시보드", "음향 요청", "큐시트", "예배 진행"}:
-        worship_clock()
     if nav == "대시보드":
         st.subheader("예배 바로가기")
         for page, description in [("큐시트", "찬양·본문·순서 보기"), ("주보", "교회 주보 보기"), ("음향 요청", "음향 담당자에게 요청")]:
