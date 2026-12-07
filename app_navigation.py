@@ -36,14 +36,6 @@ def navigation_bar(nav, navigate, open_menu):
     .st-key-public_navigation button p {font-size:15px!important;font-weight:600!important;white-space:nowrap;color:inherit!important;-webkit-text-fill-color:inherit!important}
     .st-key-public_navigation button[kind="primary"] {background:#fff2e4!important;color:#8b480f!important}
     .st-key-public_navigation button:hover {background:#f6f5f3!important}
-    @media(max-width:768px) {
-      [data-testid="stMainBlockContainer"] {padding-bottom:110px!important}
-      .st-key-public_navigation {position:fixed!important;bottom:0;left:0;right:0;width:100%!important;
-        max-width:none;margin:0;z-index:9990;border-radius:16px 16px 0 0;padding:8px 12px calc(8px + env(safe-area-inset-bottom))!important;
-        box-shadow:0 -3px 16px #0001}
-      /* A phone keyboard must not leave a fixed bar over the conversation composer. */
-      body:has(input[type="text"]:focus,input[type="password"]:focus,input[type="search"]:focus,input[type="number"]:focus,textarea:focus) .st-key-public_navigation {position:static!important}
-    }
     </style>''')
     with st.container(key='public_navigation'):
         sound, cue, more = st.columns(3)
@@ -51,7 +43,7 @@ def navigation_bar(nav, navigate, open_menu):
             navigate('음향 요청')
         if cue.button('큐시트',key='nav_cue',width='stretch',type='primary' if nav=='큐시트' else 'secondary'):
             navigate('큐시트')
-        if more.button('더보기',key='open_full_menu',width='stretch',type='primary' if nav not in {'음향 요청','큐시트'} else 'secondary'):
+        if more.button('전체 메뉴',key='open_full_menu',width='stretch',type='primary' if nav not in {'음향 요청','큐시트'} else 'secondary'):
             st.session_state['_full_menu_open'] = True
     if st.session_state.get('_full_menu_open'):
         open_menu()

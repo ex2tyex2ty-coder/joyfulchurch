@@ -355,9 +355,22 @@ hr { border-color:var(--line) !important; }
   [data-testid="stMain"] { width:100% !important; min-width:0 !important; margin-left:0 !important; }
   [data-testid="stMainBlockContainer"] { width:100% !important; max-width:100% !important; box-sizing:border-box !important; }
   [data-testid="stDialog"] [role="dialog"] { width:94vw !important; max-width:94vw !important; max-height:90dvh !important; overflow-y:auto !important; }
-  .st-key-full_menu_items button { min-height:64px !important; }
+  .st-key-full_menu_items button { min-height:48px !important; justify-content:flex-start !important; }
   .st-key-full_menu_items button p { font-size:18px !important; }
-  .st-key-public_navigation { background:white; padding:.2rem 0; border-bottom:1px solid #eee; }
+  .st-key-public_navigation { width:100% !important; margin-bottom:0; }
+}
+@media (max-width:768px) and (min-height:520px) {
+  .st-key-worship_header {
+    position:fixed !important; top:3.5rem;
+    left:max(1rem, env(safe-area-inset-left)); right:max(1rem, env(safe-area-inset-right));
+    width:auto !important; z-index:100; gap:0 !important; background:var(--bg);
+  }
+  .st-key-worship_header .st-key-worship_clock_bar {
+    position:static !important; transform:none; width:100% !important;
+  }
+  [data-testid="stMainBlockContainer"]:has(.st-key-worship_header)::before { height:142px; }
+}
+@media (max-width:768px) {
   .ops-hero { padding:.05rem 0 .45rem; margin-bottom:1rem; }
   .ops-hero h1, .ops-dashboard-head h1 { font-size:1.52rem !important; }
   .ops-hero p { font-size:.9rem; }
@@ -1042,7 +1055,7 @@ def access_control() -> None:
     team_pin = text_secret("TEAM_ACCESS_PIN")
     admin_pin = text_secret("ADMIN_ACCESS_PIN")
     role = current_access_role()
-    with st.expander(f"접근 권한 · {ACCESS_LABELS[role]}"):
+    with st.expander(f"접근 권한 · {ACCESS_LABELS[role]}", expanded=bool(st.session_state.get("_show_inline_access"))):
         access_notice = st.session_state.pop("_access_notice", "")
         if access_notice:
             st.info(access_notice)
@@ -3233,33 +3246,30 @@ def close_full_menu():
     st.session_state["_full_menu_open"] = False
 
 
-@st.dialog("더보기", width="large", on_dismiss=close_full_menu)
+@st.dialog("전체 메뉴", on_dismiss=close_full_menu)
 def full_menu():
-    st.caption("보고 싶은 메뉴를 누르면 해당 화면으로 이동합니다.")
     with st.container(key="full_menu_items"):
-        groups = [
-            ("누구나 보기", [("큐시트", "찬양·본문·예배 순서"), ("주보", "교회 주보 · 준비 중"), ("성경 검색", "말씀 찾아보기"), ("대시보드", "운영 현황·일정")]),
-            ("예배 참여·담당자", [("음향 요청", "음향 담당자에게 요청"), ("예배 진행", "담당자 로그인 · 공동 진행"), ("예배 인원 현황", "출석 인원 확인"), ("팀 확인", "팀 준비 사항")]),
-            ("자료·관리", [("행사", "교회 행사"), ("매뉴얼", "운영 안내"), ("전체 검색", "자료 찾기"), ("보관함", "보관 자료"), ("데이터·백업", "데이터 관리")]),
-        ]
-        if has_access("TEAM"):
-            groups[-1][1].append(("결정·운영로그", "운영 기록"))
-        for title, entries in groups:
-            st.subheader(title)
-            for page, description in entries:
-                if page in {"보관함", "데이터·백업"} and not has_access("ADMIN"):
-                    continue
-                display_page = "팀 게시판" if page == "팀 확인" else page
-                if st.button(f"{display_page} — {description}", key="full_menu_"+page, width="stretch"):
-                    close_full_menu()
-                    navigate(page)
-        if st.button("팀원 로그인 · 내 정보", key="menu_access", width="stretch"):
+        account_label = "내 접근 권한" if has_access("TEAM") else "팀원 로그인"
+        if st.button(account_label, key="menu_access", width="stretch"):
             st.session_state["_show_inline_access"] = True
             close_full_menu()
             st.rerun()
-        if st.button("닫기 ✕", width="stretch"):
-            close_full_menu()
-            st.rerun()
+        groups = [
+            ("예배 운영", ["대시보드", "예배 진행", "예배 인원 현황", "팀 확인"]),
+            ("자료 찾기", ["성경 검색", "행사", "매뉴얼", "전체 검색"]),
+        ]
+        if has_access("TEAM"):
+            management = ["결정·운영로그"]
+            if has_access("ADMIN"):
+                management.extend(["보관함", "데이터·백업"])
+            groups.append(("관리", management))
+        labels = {"대시보드": "운영 대시보드", "팀 확인": "팀 게시판"}
+        for title, entries in groups:
+            st.subheader(title)
+            for page in entries:
+                if st.button(labels.get(page, page), key="full_menu_" + page, width="stretch"):
+                    close_full_menu()
+                    navigate(page)
 
 
 @st.cache_data(ttl=60, show_spinner=False)
@@ -3338,21 +3348,18 @@ document.addEventListener('visibilitychange', tick);
 
 def main() -> None:
     nav = selected_page()
-    with st.container(key="worship_clock_bar"):
-        worship_clock()
+    with st.container(key="worship_header"):
+        with st.container(key="worship_clock_bar"):
+            worship_clock()
+        navigation_bar(nav, navigate, full_menu)
     if nav not in {"음향 요청", "예배 진행", "큐시트", "주보"}:
         bootstrap()
     if nav != "음향 요청" and st.session_state.get("sound_monitor_enabled") and st.session_state.get("sound_monitor_room"):
         cross_page_sound_alerts()
-    navigation_bar(nav, navigate, full_menu)
-    if nav == "대시보드":
-        st.subheader("예배 바로가기")
-        for page, description in [("큐시트", "찬양·본문·순서 보기"), ("주보", "교회 주보 보기"), ("음향 요청", "음향 담당자에게 요청")]:
-            if st.button(f"{page} · {description}", key="public_home_"+page, width="stretch"):
-                navigate(page)
     show_flash()
     if nav == "예배 진행" or st.session_state.get("_show_inline_access"):
-        st.caption("공개 예배 순서는 ‘큐시트’에서 로그인 없이 볼 수 있습니다. 공동 진행은 아래 접근 권한에서 로그인하세요.")
+        if nav == "예배 진행":
+            st.caption("공개 예배 순서는 ‘큐시트’에서 로그인 없이 볼 수 있습니다. 공동 진행은 아래 접근 권한에서 로그인하세요.")
         access_control()
         if has_access("TEAM"):
             st.text_input("게시판 작성자 이름", key="operator_name")

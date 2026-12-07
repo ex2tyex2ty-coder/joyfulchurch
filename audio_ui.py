@@ -394,7 +394,7 @@ def sound_entry_picker(identity):
                 st.session_state['sound_entry']='choose'
                 st.rerun()
         return entry
-    st.caption('예배에 집중할 수 있도록, 필요한 소리를 편하게 요청하세요.')
+    st.write('어디에서 음향을 요청하시나요?')
     with st.container(key='sound_entry_cards'):
         columns=st.columns(2)
         for column,value,label,description in [
@@ -402,7 +402,6 @@ def sound_entry_picker(identity):
             (columns[1],'kids','키즈룸','예배 소리를 조절하고 음향석과 대화해요.')]:
             with column:
                 with st.container(border=True,key='sound_card_'+value):
-                    st.caption('찬양팀' if value=='team' else '예배 공간')
                     if st.button(label,key='sound_entry_'+value,width='stretch'):
                         st.session_state['sound_entry']=value
                         st.session_state['sound_join_location']='키즈룸' if value=='kids' else '싱어'
@@ -413,7 +412,6 @@ def sound_entry_picker(identity):
             if st.button('음향석으로 들어가기 →',key='sound_entry_desk',type='tertiary'):
                 st.session_state['sound_entry']='desk'
                 st.rerun()
-    st.caption('찬양·본문·예배 순서는 큐시트에서 확인하세요.')
     return None
 
 
@@ -494,34 +492,36 @@ def audio_page():
             except AudioError as exc:
                 flash_error(exc)
                 available = []
-            room_labels = {r["id"]:r["label"] for r in available}
-            if not available:
-                st.info("지금 열린 예배방이 없어요. 음향석에서 방을 만든 뒤 목록을 새로고침해 주세요.")
-            if entry=='kids':
-                location='키즈룸'
-                st.caption('키즈룸으로 참여합니다. 예배방을 확인한 뒤 입장해 주세요.')
             else:
-                if st.session_state.get('sound_join_location') not in {'싱어','세션'}:
-                    st.session_state['sound_join_location']='싱어'
-                location = st.radio("내 구분",['싱어','세션'],format_func=lambda v:'연주자' if v=='세션' else v,horizontal=True,key="sound_join_location")
-            preset,custom = instrument_picker("sound_join") if location=="세션" else ("","")
-            with st.form("sound_join"):
-                selected_room=st.selectbox("참여할 예배방",list(room_labels),format_func=room_labels.get,placeholder="예배방을 선택하세요",disabled=not available)
-                alias=st.text_input("내 별명",placeholder={"키즈룸":"비워두면 키즈룸으로 표시해요", "세션":"선택 사항 · 비워두면 악기 이름으로 표시해요", "싱어":"예: 1번 마이크, 인도자"}[location],max_chars=30)
-                if location=="세션":
-                    st.caption("같은 악기로 여러 명이 접속하면 서로 다른 별명을 적어 주세요.")
-                if st.form_submit_button("입장",type="primary",width="stretch",disabled=not available):
-                    token=st.session_state.setdefault("sound_join_token",secrets.token_urlsafe(32))
-                    try:
-                        instrument=selected_instrument(location,preset,custom)
-                        name=alias.strip() or ("키즈룸" if location=="키즈룸" else instrument)
-                        store.join_room(selected_room,name,token,location=location,instrument=instrument)
-                        st.session_state["sound_person_token"]=token
-                        st.session_state.pop("sound_skip_recovery",None)
-                        st.session_state.pop("sound_join_token",None)
-                        st.rerun()
-                    except (AudioError,ValueError) as exc:
-                        flash_error(exc)
+                if not available:
+                    st.info("지금 열린 예배방이 없어요. 음향석에서 방을 만든 뒤 목록을 새로고침해 주세요.")
+            if available:
+                room_labels = {r["id"]: r["label"] for r in available}
+                if entry=='kids':
+                    location='키즈룸'
+                    st.caption('키즈룸으로 참여합니다. 예배방을 확인한 뒤 입장해 주세요.')
+                else:
+                    if st.session_state.get('sound_join_location') not in {'싱어','세션'}:
+                        st.session_state['sound_join_location']='싱어'
+                    location = st.radio("내 구분",['싱어','세션'],format_func=lambda v:'연주자' if v=='세션' else v,horizontal=True,key="sound_join_location")
+                preset,custom = instrument_picker("sound_join") if location=="세션" else ("","")
+                with st.form("sound_join"):
+                    selected_room=st.selectbox("참여할 예배방",list(room_labels),format_func=room_labels.get,placeholder="예배방을 선택하세요")
+                    alias=st.text_input("내 별명",placeholder={"키즈룸":"비워두면 키즈룸으로 표시해요", "세션":"선택 사항 · 비워두면 악기 이름으로 표시해요", "싱어":"예: 1번 마이크, 인도자"}[location],max_chars=30)
+                    if location=="세션":
+                        st.caption("같은 악기로 여러 명이 접속하면 서로 다른 별명을 적어 주세요.")
+                    if st.form_submit_button("입장",type="primary",width="stretch"):
+                        token=st.session_state.setdefault("sound_join_token",secrets.token_urlsafe(32))
+                        try:
+                            instrument=selected_instrument(location,preset,custom)
+                            name=alias.strip() or ("키즈룸" if location=="키즈룸" else instrument)
+                            store.join_room(selected_room,name,token,location=location,instrument=instrument)
+                            st.session_state["sound_person_token"]=token
+                            st.session_state.pop("sound_skip_recovery",None)
+                            st.session_state.pop("sound_join_token",None)
+                            st.rerun()
+                        except (AudioError,ValueError) as exc:
+                            flash_error(exc)
             with st.expander("새로고침했나요? 내 요청으로 돌아가기"):
                 with st.form("sound_recover"):
                     recovery=st.text_input("개인 복귀코드",type="password")
