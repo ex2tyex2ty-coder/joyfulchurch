@@ -23,12 +23,11 @@ from streamlit.components.v1 import html as render_html
 APP_DIR = Path(__file__).resolve().parent
 if str(APP_DIR) not in sys.path:
     sys.path.insert(0, str(APP_DIR))
-BIBLE_TEXT_PATH = APP_DIR / "bible_text.txt"
 
 from config import (
     APP_TITLE,
     APP_VERSION,
-    DB_PATH,
+    BIBLE_TEXT_PATH,
     GOOGLE_SHEETS_CACHE_DIR,
     IMPORT_REPORT_PATH,
     REVIEW_BOARD_SPREADSHEET_ID,
@@ -53,11 +52,9 @@ from google_review_board import (
     RESOLUTION_COMMENT_PREFIX,
     GoogleReviewBoardStore,
     ReviewBoardConnectionError,
-    find_resolution_comments,
     filter_review_items,
 )
 from db import (
-    add_review_comment,
     add_decision,
     add_operation_log,
     add_reference_record,
@@ -66,7 +63,6 @@ from db import (
     archive_entity,
     carry_review_issue,
     clone_event,
-    create_review_item,
     create_sqlite_backup,
     create_event,
     create_event_template,
@@ -528,9 +524,10 @@ def bootstrap() -> None:
     # On a clean Streamlit instance, rebuild it once from the configured
     # read-only Google Sheets instead of publishing personal data in Git.
     previous_status = get_app_meta("last_google_sheets_sync_status", "")
-    if previous_status or st.session_state.get("_initial_google_sync_attempted"):
+    if previous_status:
+        refresh_readonly_sources_if_due()
         return
-    st.session_state["_initial_google_sync_attempted"] = True
+    set_app_meta("auto_source_attempt", str(time.time()))
     try:
         try:
             service_account_info = dict(st.secrets["google_service_account"])
@@ -1437,16 +1434,11 @@ def shared_review_board() -> None:
         label = REVIEW_STATUS_LABELS[item["status"]]
         priority_label = REVIEW_PRIORITY_LABELS.get(str(item.get("priority")), "일반")
         comments = snapshot["comments"].get(str(item["id"]), [])
-        repeat_comments = [
-            comment for comment in comments
-            if str(comment.get("body") or "").startswith("[또 발생]")
-        ]
         standard_comments = [
             comment for comment in comments
             if str(comment.get("body") or "").startswith("[기준 확정]")
         ]
         is_recurring_issue = item.get("category") == "반복 이슈"
-        repeat_label = f" · 반복 {1 + len(repeat_comments)}회" if is_recurring_issue else ""
         with st.expander(
             f"[{label}] {item['title']} · 댓글 {item['comment_count']}",
             expanded=st.session_state.get("expanded_review_item") == str(item["id"]),

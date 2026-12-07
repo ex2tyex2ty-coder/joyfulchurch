@@ -474,7 +474,7 @@ def audio_page():
     except AudioError as exc:
         flash_error(exc)
         st.caption(f"실행 버전: {APP_VERSION} · 음향 저장소 초기 연결 실패")
-        st.info('오류 코드와 괄호 안 단계·진단을 함께 알려주세요. 비밀번호나 Secrets는 보내지 마세요. 파일을 업데이트했다면 전체 파일 업로드와 Streamlit Reboot 여부도 확인해 주세요.')
+        st.button("음향 저장소 다시 연결", key="sound_retry_setup")
         return
     if entry!='desk':
         token=st.session_state.get("sound_person_token")

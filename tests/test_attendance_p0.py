@@ -193,13 +193,7 @@ class AttendanceP0ImportTest(unittest.TestCase):
 
 class AttendanceP0InputContractTest(unittest.TestCase):
     def test_optional_count_accepts_only_non_negative_whole_counts(self) -> None:
-        accepted = {
-            95: 95,
-            95.0: 95,
-            "95.0": 95,
-            "1,234": 1234,
-        }
-        for raw, expected in accepted.items():
+        for raw, expected in ((95, 95), (95.0, 95), ("95.0", 95), ("1,234", 1234)):
             with self.subTest(raw=raw):
                 self.assertEqual(optional_count(raw), expected)
 
@@ -281,6 +275,7 @@ class IsolatedAppMixin:
         namespace: dict[str, object] = {
             "pd": pd,
             "date": date,
+            "today_kst": lambda: date(2026, 8, 13),
             "timedelta": __import__("datetime").timedelta,
             "ATTENDANCE_COUNTED_STATUSES": {"COUNTED", "ESTIMATED", "NO_STREAM"},
             "ATTENDANCE_CANCELLED_STATUSES": {"CANCELLED"},
@@ -370,7 +365,7 @@ class AttendanceP0PageSmokeTest(IsolatedAppMixin, unittest.TestCase):
     def test_dashboard_and_attendance_page_render_the_reliability_summary(self) -> None:
         with tempfile.TemporaryDirectory() as directory:
             sandbox = Path(directory)
-            isolated_app = self.copy_isolated_project(sandbox)
+            self.copy_isolated_project(sandbox)
             runtime_db = sandbox / "data" / "joyful_worship_ops.db"
             runtime_db.parent.mkdir(parents=True, exist_ok=True)
             init_db(runtime_db)
@@ -390,22 +385,27 @@ class AttendanceP0PageSmokeTest(IsolatedAppMixin, unittest.TestCase):
             smoke_script = """
 from pathlib import Path
 from streamlit.testing.v1 import AppTest
+from unittest.mock import patch
 app = AppTest.from_file(str(Path('app.py').resolve()), default_timeout=30).run()
 assert not app.exception, app.exception
 pages = ['대시보드','예배 인원 현황']
 for page in pages:
-    app.sidebar.radio[0].set_value(page)
-    app.run(timeout=30)
+    app.button(key='open_full_menu').click().run()
+    with patch('google_sheets_sync.sync_google_sheets'):
+        app.button(key='full_menu_' + page).click().run(timeout=30)
     assert not app.exception, (page, app.exception)
+    assert app.session_state['main_nav'] == page
 """
             environment = os.environ.copy()
             environment["PYTHONPATH"] = str(sandbox)
+            environment["PYTHONIOENCODING"] = "utf-8"
             completed = subprocess.run(
                 [sys.executable, "-c", smoke_script],
                 cwd=sandbox,
                 env=environment,
                 capture_output=True,
                 text=True,
+                encoding="utf-8",
                 timeout=60,
             )
             self.assertEqual(completed.returncode, 0, completed.stdout + completed.stderr)

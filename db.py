@@ -7,7 +7,7 @@ import re
 import sqlite3
 import unicodedata
 from contextlib import closing, contextmanager
-from datetime import date, datetime, timedelta
+from datetime import date, timedelta
 from pathlib import Path
 from typing import Any, Iterable, Mapping
 

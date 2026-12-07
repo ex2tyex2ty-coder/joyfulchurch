@@ -7,7 +7,7 @@ import os
 import re
 import sqlite3
 import uuid
-from collections import Counter, defaultdict
+from collections import defaultdict
 from contextlib import closing
 from datetime import date, datetime, timedelta
 from decimal import Decimal, InvalidOperation

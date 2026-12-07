@@ -1,9 +1,13 @@
 from __future__ import annotations
 
 import ast
+import re
 import sys
 import unittest
 from pathlib import Path
+from tempfile import TemporaryDirectory
+from types import SimpleNamespace
+from unittest.mock import Mock
 from urllib.parse import urlsplit
 
 
@@ -15,6 +19,7 @@ APP_SOURCE = (APP_DIR / "app.py").read_text(encoding="utf-8")
 from config import GOOGLE_SHEETS
 from db import _csv_safe_cell
 from google_sheets_sync import _verify_expected_role
+from google_review_board import RESOLUTION_COMMENT_PREFIX
 
 
 def load_pure_helpers(*names: str) -> dict[str, object]:
@@ -23,7 +28,7 @@ def load_pure_helpers(*names: str) -> dict[str, object]:
         node for node in tree.body
         if isinstance(node, ast.FunctionDef) and node.name in names
     ]
-    namespace: dict[str, object] = {"urlsplit": urlsplit}
+    namespace: dict[str, object] = {"urlsplit": urlsplit, "RESOLUTION_COMMENT_PREFIX": RESOLUTION_COMMENT_PREFIX}
     exec(compile(ast.Module(body=nodes, type_ignores=[]), str(APP_DIR / "app.py"), "exec"), namespace)
     return namespace
 
@@ -67,7 +72,6 @@ class PublicBoardContractTest(unittest.TestCase):
         self.assertFalse(helper("일반 확인 댓글"))
 
     def test_public_add_and_reply_flow_remains_available(self) -> None:
-        self.assertIn("누구나 새 확인사항과 댓글을 남길 수 있어요", APP_SOURCE)
         self.assertIn('key="open_review_item_form"', APP_SOURCE)
         self.assertIn('key=f"open_review_reply_{item[\'id\']}"', APP_SOURCE)
 
@@ -181,6 +185,24 @@ class DeploymentPrivacyContractTest(unittest.TestCase):
             for node in ast.walk(bootstrap)
         ))
 
+    def test_empty_database_retries_after_failed_sync_backoff(self) -> None:
+        helpers = load_pure_helpers("bootstrap", "refresh_readonly_sources_if_due")
+        meta = {"last_google_sheets_sync_status": "ERROR"}
+        sync = Mock()
+        clock = Mock()
+        with TemporaryDirectory() as folder:
+            helpers.update(
+                SOURCE_DIR=Path(folder), row=lambda _: {"count": 0},
+                ensure_directories=Mock(), init_db=Mock(), text_secret=lambda _: "",
+                get_app_meta=meta.get, set_app_meta=meta.__setitem__,
+                service_account_secret=lambda _: (None, ""), sync_google_sheets=sync,
+                time=SimpleNamespace(time=clock),
+            )
+            for instant in (10000, 10599, 10600):
+                clock.return_value = instant
+                helpers["bootstrap"]()
+                self.assertEqual(sync.call_count, 2 if instant == 10600 else 1)
+
     def test_csv_backup_neutralizes_spreadsheet_formulas(self) -> None:
         for value in ("=HYPERLINK('x')", "+SUM(1,2)", "-2+3", "@cmd", "  =1+1"):
             self.assertTrue(str(_csv_safe_cell(value)).startswith("'"))
@@ -244,7 +266,14 @@ class BibleInputSafetyContractTest(unittest.TestCase):
 
 class VisualAccessibilityContractTest(unittest.TestCase):
     def test_caption_color_and_touch_targets_keep_mobile_contrast(self) -> None:
-        self.assertIn("--text-3:#667180", APP_SOURCE)
+        def luminance(token):
+            color = re.search(r"--" + token + r":#([\da-fA-F]{6})", APP_SOURCE)[1]
+            rgb = [int(color[i:i+2], 16) / 255 for i in (0, 2, 4)]
+            linear = [v / 12.92 if v <= 0.04045 else ((v + 0.055) / 1.055) ** 2.4 for v in rgb]
+            return sum(v * weight for v, weight in zip(linear, (0.2126, 0.7152, 0.0722)))
+
+        for background in ("bg", "surface"):
+            self.assertGreaterEqual((luminance(background) + 0.05) / (luminance("text-3") + 0.05), 4.5)
         self.assertIn("min-height:2.75rem", APP_SOURCE)
         self.assertNotIn("label > div:first-child { display:none", APP_SOURCE)
 

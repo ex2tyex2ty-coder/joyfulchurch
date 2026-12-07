@@ -110,26 +110,20 @@ joyful_worship_ops/
 │  ├─ joyful_worship_ops.db
 │  ├─ import_report.json
 │  └─ backups/
-├─ docs/
-│  ├─ ARCHITECTURE.md
-│  └─ DATA_INVENTORY.md
 └─ tests/
-   ├─ test_scenarios.py
-   └─ test_ui_smoke.py
+   ├─ test_attendance_p0.py
+   ├─ test_r26_ui_security.py
+   └─ test_sound_monitor.py
 ```
 
 ## 실행 방법
 
-현재 상위 프로젝트의 `.venv`에 필요한 패키지가 설치되어 있으므로 Windows에서는 다음 파일을 실행하면 됩니다.
+Windows에서 프로젝트 폴더를 열고 실행합니다.
 
 ```powershell
-.\run.bat
-```
-
-또는 터미널에서 직접 실행합니다.
-
-```powershell
-..\.venv\Scripts\python.exe -m streamlit run app.py --server.port=8766
+python -m venv .venv
+.\.venv\Scripts\python.exe -m pip install -r requirements.txt
+.\.venv\Scripts\python.exe -m streamlit run app.py --server.port=8766
 ```
 
 브라우저에서 `http://localhost:8766`을 엽니다.
@@ -147,14 +141,6 @@ GOOGLE_CALENDAR_ID = "church-calendar@group.calendar.google.com"
 4. 앱의 `교회력` 메뉴에서 `Google Calendar 읽기·동기화`를 누릅니다.
 
 앱은 `calendar.readonly` 범위만 요청하며 Google Calendar 일정을 작성·수정·삭제하지 않습니다.
-
-독립 환경을 새로 만들려면:
-
-```powershell
-python -m venv .venv
-.\.venv\Scripts\python.exe -m pip install -r requirements.txt
-.\.venv\Scripts\python.exe -m streamlit run app.py --server.port=8766
-```
 
 ## 초기 데이터 Import
 
@@ -177,7 +163,7 @@ python migration.py --reset
 ## 테스트
 
 ```powershell
-..\.venv\Scripts\python.exe -m unittest discover -s tests -v
+.\.venv\Scripts\python.exe -m unittest discover -s tests -v
 ```
 
 자동 테스트는 운영 시나리오, 게시판 상태·백업·중복 방지, Google Sheets 동기화 안전성, 전체 메뉴 UI 렌더링을 확인합니다.
@@ -235,7 +221,6 @@ V3 후보:
 - 과거 회고 기반 체크리스트 추천
 - 배차 시스템 연동
 
-현재 데이터와 발견사항은 [DATA_INVENTORY.md](docs/DATA_INVENTORY.md), 관계형 구조는 [ARCHITECTURE.md](docs/ARCHITECTURE.md)를 참고하세요.
 ## 음향·공동 큐시트 DB 복구
 
 1. 빈 PostgreSQL DB를 준비합니다. Neon을 쓸 때는 Free 프로젝트의 Connect 화면에서 소유자 역할로 접속하는 TLS 연결 문자열을 확인합니다. 초기 실행에는 테이블·인덱스 생성 권한이 필요합니다.

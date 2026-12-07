@@ -1,5 +1,4 @@
 """Read-only history/search projection including archived board items."""
-from google_review_board import RESOLUTION_COMMENT_PREFIX
 
 
 def history_items(snapshot, term="", *, standards_only=False, archived_only=False):

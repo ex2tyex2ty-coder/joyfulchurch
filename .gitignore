@@ -1,4 +1,7 @@
 __pycache__/
+.venv/
+/joyful_worship_ops.db
+/import_report.json
 *.py[cod]
 *.log
 .env
