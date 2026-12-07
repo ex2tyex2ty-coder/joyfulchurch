@@ -32,10 +32,23 @@ def navigation_bar(nav, navigate, open_menu):
     .st-key-public_navigation {background:#fff!important;border:1px solid #ece9e5;border-radius:18px;padding:5px!important;max-width:640px;margin:0 auto 12px}
     .st-key-public_navigation [data-testid="stHorizontalBlock"] {flex-wrap:nowrap!important;gap:8px!important}
     .st-key-public_navigation [data-testid="stColumn"] {min-width:0!important;flex:1 1 0!important;width:0!important}
-    .st-key-public_navigation button {min-height:46px!important;background:transparent!important;border:0!important;border-radius:13px!important;box-shadow:none!important;color:#69717d!important}
-    .st-key-public_navigation button p {font-size:15px!important;font-weight:600!important;white-space:nowrap;color:inherit!important;-webkit-text-fill-color:inherit!important}
-    .st-key-public_navigation button[kind="primary"] {background:#fff2e4!important;color:#8b480f!important}
-    .st-key-public_navigation button:hover {background:#f6f5f3!important}
+    .st-key-worship_header .st-key-public_navigation [data-testid="stButton"] button {
+      min-height:46px!important; background:#fff!important; color:#364357!important;
+      border:0!important; border-radius:12px!important; box-shadow:none!important;
+    }
+    .st-key-worship_header .st-key-public_navigation [data-testid="stButton"] button p {
+      font-size:15px!important; font-weight:600!important; white-space:nowrap;
+      color:inherit!important; -webkit-text-fill-color:currentColor!important;
+    }
+    .st-key-worship_header .st-key-public_navigation [data-testid="stButton"] button[kind="primary"] {
+      background:#fff0dc!important; color:#753800!important; box-shadow:inset 0 -3px #a3510f!important;
+    }
+    .st-key-worship_header .st-key-public_navigation [data-testid="stButton"] button[kind="primary"] p {
+      color:#753800!important; font-weight:750!important;
+    }
+    @media (hover:hover) {
+      .st-key-worship_header .st-key-public_navigation [data-testid="stButton"] button:not([kind="primary"]):hover {background:#edf1f5!important}
+    }
     </style>''')
     with st.container(key='public_navigation'):
         sound, cue, more = st.columns(3)

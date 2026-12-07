@@ -359,16 +359,29 @@ hr { border-color:var(--line) !important; }
   .st-key-full_menu_items button p { font-size:18px !important; }
   .st-key-public_navigation { width:100% !important; margin-bottom:0; }
 }
-@media (max-width:768px) and (min-height:520px) {
+/* Keep the clock and the navigation in the same layer as the phone rotates. */
+@media (max-width:768px), (pointer:coarse) and (orientation:landscape) and (max-height:600px) {
   .st-key-worship_header {
-    position:fixed !important; top:3.5rem;
+    position:fixed !important; top:max(60px, env(safe-area-inset-top));
     left:max(1rem, env(safe-area-inset-left)); right:max(1rem, env(safe-area-inset-right));
-    width:auto !important; z-index:100; gap:0 !important; background:var(--bg);
+    width:auto !important; z-index:100; gap:4px !important; background:var(--bg);
   }
   .st-key-worship_header .st-key-worship_clock_bar {
     position:static !important; transform:none; width:100% !important;
+    min-height:62px; padding:0; border:0;
   }
+  .st-key-worship_header .st-key-public_navigation { width:100% !important; margin:0; max-width:none; }
   [data-testid="stMainBlockContainer"]:has(.st-key-worship_header)::before { height:142px; }
+  [data-testid="stMain"] { scroll-padding-top:196px; }
+}
+@media (orientation:landscape) and (min-width:550px) and (max-height:600px) and (pointer:coarse) {
+  .st-key-worship_header {
+    display:grid !important; grid-template-columns:minmax(0, 0.85fr) minmax(0, 1.15fr);
+    align-items:center; gap:8px !important;
+  }
+  .st-key-worship_header > [data-testid="stLayoutWrapper"] { min-width:0; }
+  [data-testid="stMainBlockContainer"]:has(.st-key-worship_header)::before { height:78px; }
+  [data-testid="stMain"] { scroll-padding-top:134px; }
 }
 @media (max-width:768px) {
   .ops-hero { padding:.05rem 0 .45rem; margin-bottom:1rem; }
@@ -3303,13 +3316,18 @@ def worship_clock():
     epoch_ms = round((seconds + time.monotonic() - anchor) * 1000)
     render_html("""
 <style>
-  :root { color-scheme: light dark }
-  body { margin:0; font: 15px/1.5 system-ui,sans-serif; font-variant-numeric:tabular-nums }
-  #clock { font-size:1.35rem; font-weight:650 }
-  small { margin-left:.55rem; opacity:.75 }
+  :root { color-scheme:light }
+  body { margin:0; font:15px/1.3 system-ui,sans-serif; font-variant-numeric:tabular-nums; }
+  .clock-panel { box-sizing:border-box; display:grid; align-content:center; gap:2px;
+    height:62px; padding:4px 12px; border-radius:12px; background:#263348; color:#fff; }
+  .clock-line { display:flex; align-items:baseline; gap:8px; }
+  #clock { font-size:1.3rem; line-height:1.2; font-weight:700; }
+  small { color:#e0e7f0; font-size:.75rem; }
+  #countdown { color:#ffdaaa; font-weight:600; }
+  @media (max-width:260px) { .clock-panel {padding-inline:8px} .clock-line {gap:4px} small {font-size:.7rem} }
 </style>
-<div><span id="clock"></span><small>네이버 서버시간 기준 · 한국</small></div>
-<div id="countdown"></div>
+<div class="clock-panel"><div class="clock-line"><span id="clock"></span><small>네이버 기준 · 한국시간</small></div>
+<div id="countdown"></div></div>
 <script>
 const anchor = performance.now();
 const localStart = Date.now();
